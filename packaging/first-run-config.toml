@@ -1,0 +1,26 @@
+# Starting settings for a packaged copy of the app.
+#
+# This is copied into the user's settings folder the first time the app runs and
+# is never applied again, so anything changed in the window afterwards sticks.
+# Its whole purpose is to hand someone a build that already points at the right
+# translator instead of the generic default.
+
+[server]
+host = "127.0.0.1"
+port = 8765
+
+[translation]
+engine = "ollama"
+target_lang = "sk"
+source_lang = "en"
+dual = true
+dual_order = "translated_first"
+
+[cache]
+enabled = true
+path = "cache.sqlite3"
+
+[engines.ollama]
+base_url = "http://127.0.0.1:11434/v1"
+model = "translategemma:12b"
+context_lines = 4

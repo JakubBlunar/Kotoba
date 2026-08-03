@@ -1,0 +1,62 @@
+name: Release
+
+# Tag a commit to ship it:
+#
+#     git tag v1.1.0 && git push origin v1.1.0
+#
+# Windows runners are free on public repositories, so this costs nothing.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build and publish
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: service/requirements-build.txt
+
+      - run: pip install -r service/requirements-build.txt
+
+      # A tag that disagrees with the version in the code would leave everyone
+      # with a permanent "update available" notice they can never clear.
+      - name: Check the tag matches the version
+        shell: pwsh
+        run: |
+          $version = python -c "import sys; sys.path.insert(0, 'service'); from subtrans import __version__; print(__version__)"
+          $tag = "${{ github.ref_name }}".TrimStart("v")
+          if ($version -ne $tag) {
+            throw "Tag $tag does not match subtrans.__version__ ($version). Bump the version and tag again."
+          }
+          Write-Host "Releasing $version"
+
+      - name: Run tests
+        working-directory: service
+        run: python -m pytest -q
+
+      - name: Build the executable
+        run: python build.py
+
+      # Kotoba.exe is the whole product: the extension travels inside it. The
+      # extension zip is only there for anyone installing it on its own.
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" `
+            --title "Kotoba ${{ github.ref_name }}" `
+            --generate-notes `
+            --notes "Download **Kotoba.exe** and run it. Setup guide: [slovensky](https://github.com/JakubBlunar/Kotoba/blob/main/docs/navod-sk.md) / [English](https://github.com/JakubBlunar/Kotoba/blob/main/docs/setup-guide.md)." `
+            "dist/Kotoba.exe" `
+            "dist/extension.zip"

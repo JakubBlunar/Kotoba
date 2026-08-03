@@ -1,0 +1,8 @@
+fastapi==0.115.6
+uvicorn==0.34.0
+httpx==0.28.1
+pydantic==2.10.4
+
+# The tray icon, so closing the window leaves the service translating.
+pystray==0.19.5
+pillow==12.3.0

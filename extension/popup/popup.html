@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+    <title>Kotoba</title>
+  </head>
+  <body>
+    <header>
+      <div class="title">
+        <h1>Kotoba</h1>
+        <p id="status" class="status status--unknown">Checking…</p>
+      </div>
+      <label class="switch" title="Turn translation on or off">
+        <input type="checkbox" id="enabled" />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <section class="panel reconnect" id="reload-panel" hidden>
+      <p>The app is back. Reload the page to translate the subtitles you are watching.</p>
+      <button id="reload-page" type="button">Reload page</button>
+    </section>
+
+    <section class="panel" id="activity-panel" hidden>
+      <h2>This tab</h2>
+      <div class="stats">
+        <div><strong id="stat-files">0</strong><span>files</span></div>
+        <div><strong id="stat-lines">0</strong><span>lines</span></div>
+        <div><strong id="stat-cached">0</strong><span>cached</span></div>
+        <div><strong id="stat-failed">0</strong><span>failed</span></div>
+      </div>
+      <p id="activity-error" class="error" hidden></p>
+    </section>
+
+    <section class="panel">
+      <p class="hint">
+        Languages and the translation service are set in the
+        <strong>Kotoba</strong> app on your computer. That app has to stay
+        open while watching.
+      </p>
+      <details>
+        <summary>Advanced</summary>
+        <div class="field">
+          <label for="endpoint">Address</label>
+          <input id="endpoint" type="text" spellcheck="false" />
+        </div>
+      </details>
+    </section>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

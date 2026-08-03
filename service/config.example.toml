@@ -1,0 +1,49 @@
+# You should not need to edit this by hand -- the Kotoba app writes it
+# for you. It is documented here in case you prefer a text editor.
+#
+# Every value can also be overridden with an environment variable, for example
+# SUBTRANS_TARGET_LANG or SUBTRANS_GOOGLE_API_KEY.
+
+[server]
+host = "127.0.0.1"
+port = 8765
+
+[translation]
+engine = "google"
+
+# ISO 639-1 code of the language to translate into.
+target_lang = "sk"
+
+# Language the subtitles are already in. Leave empty to auto-detect, but naming it
+# lets the extension skip tracks that are in some other language.
+source_lang = "en"
+
+# Show the original line underneath the translation.
+dual = true
+
+# "translated_first" or "original_first"
+dual_order = "translated_first"
+
+[cache]
+enabled = true
+path = "cache.sqlite3"
+
+[engines.google]
+# Cloud Translation v2. 500k characters a month are free, roughly 30-40 episodes.
+api_key = ""
+
+[engines.openai]
+# Any OpenAI-compatible endpoint: OpenAI, Gemini, OpenRouter, LM Studio.
+base_url = "https://api.openai.com/v1"
+model = "gpt-4o-mini"
+api_key = ""
+# Neighbouring lines handed to the model as context on each side of a chunk.
+context_lines = 4
+
+[engines.ollama]
+# A model running locally. No key, no cost. TranslateGemma is fine-tuned for
+# translation and beats general models twice its size. Use a plain instruct
+# model if you swap it: a reasoning one stalls against the JSON asked for here.
+base_url = "http://127.0.0.1:11434/v1"
+model = "translategemma:12b"
+context_lines = 4
