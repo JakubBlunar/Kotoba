@@ -219,15 +219,25 @@ the extension is packed inside it, so the zip is only needed if you want to inst
 extension separately.
 
 Releases are built by GitHub Actions rather than by hand. Tagging a commit builds the
-executable on a Windows runner and publishes it with the zip attached:
+executable on a Windows runner and publishes it, so there is nothing to send anyone.
 
-```bash
-git tag v1.1.0 && git push origin v1.1.0
+The version lives in three places that have to agree — `subtrans.__version__`, the
+extension manifest and the tag — and the workflow refuses to publish when they do not,
+because a mismatch would leave everyone with an update notice they could never clear.
+`release.ps1` keeps them in step:
+
+```powershell
+.\release.ps1 -v 1.1.0
 ```
 
-The workflow refuses to publish if the tag disagrees with `subtrans.__version__`, because
-a mismatch would leave everyone with an update notice they could never clear. Windows
-runners are free on public repositories, so this costs nothing.
+It bumps both files, runs both test suites, commits, tags and pushes. Everything that
+could make the release fail is checked before anything is written, so a rejected run
+leaves the working tree untouched: it insists on a clean `main` that is up to date with
+origin, refuses a tag that already exists, and refuses a version that is not newer than
+the current one. Add `-DryRun` to see the plan without acting on it, `-Watch` to wait for
+the build, or `-SkipTests` when you have just run them.
+
+Windows runners are free on public repositories, so this costs nothing.
 
 Three things matter in a frozen build, and `build.py` and `subtrans/paths.py` handle them:
 
@@ -280,6 +290,7 @@ builds.
 
 ```
 build.py                  packages everything into one .exe
+release.ps1               bump, tag and push a release in one command
 Kotoba.bat                run from source instead
 assets/make_icon.py       draws the K; app, tray and extension icons
 docs/                     setup guides, English and Slovak
