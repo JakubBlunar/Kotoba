@@ -223,6 +223,62 @@ class TestCaching:
 
         assert result.texts == ["<boom>"]
 
+    async def test_refresh_ignores_the_cache_and_retranslates(
+        self, cache: TranslationCache
+    ) -> None:
+        engine = RecordingEngine()
+        translator = Translator(engine, cache)
+
+        await translator.translate(["a", "b"], "cs", "en")
+        result = await translator.translate(["a", "b"], "cs", "en", refresh=True)
+
+        assert engine.total_lines_sent == 4, "a refresh re-sends the lines it would have cached"
+        assert result.translated_count == 2
+        assert result.cached_count == 0
+
+    async def test_refresh_overwrites_the_cached_line(self, cache: TranslationCache) -> None:
+        first = RecordingEngine()
+        await Translator(first, cache).translate(["a"], "cs", "en")
+
+        # A different engine output stands in for a better second attempt.
+        class BetterEngine(RecordingEngine):
+            async def translate_batch(self, texts, *args, **kwargs):
+                return [f"[fixed {text}]" for text in texts]
+
+        better = BetterEngine()
+        better.name = "recording"  # same variant, so it lands on the same cache key
+        await Translator(better, cache).translate(["a"], "cs", "en", refresh=True)
+
+        # A plain read now finds the improved translation, not the original one.
+        reuse = await Translator(RecordingEngine(), cache).translate(["a"], "cs", "en")
+        assert reuse.texts == ["[fixed a]"]
+        assert reuse.cached_count == 1
+
+
+class TestClearing:
+    async def test_clear_empties_the_cache_and_reports_the_count(
+        self, cache: TranslationCache
+    ) -> None:
+        await Translator(RecordingEngine(), cache).translate(["a", "b", "c"], "cs", "en")
+
+        cleared = await cache.clear()
+
+        assert cleared == 3
+        assert (await cache.stats())["entries"] == 0
+
+    async def test_clearing_forces_a_retranslation(self, cache: TranslationCache) -> None:
+        engine = RecordingEngine()
+        translator = Translator(engine, cache)
+
+        await translator.translate(["a"], "cs", "en")
+        await cache.clear()
+        await translator.translate(["a"], "cs", "en")
+
+        assert engine.total_lines_sent == 2, "the cleared line is translated afresh"
+
+    async def test_clearing_a_disabled_cache_is_harmless(self, no_cache: TranslationCache) -> None:
+        assert await no_cache.clear() == 0
+
 
 class TestGoogleEngine:
     async def test_unescapes_entities_and_batches(self) -> None:

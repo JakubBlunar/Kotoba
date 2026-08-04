@@ -232,6 +232,29 @@ input[type="text"]::placeholder {
   font-size: 11px;
 }
 
+.retry {
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px 10px;
+  background: #0e1117;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.retry:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.retry:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
 .reconnect {
   display: flex;
   align-items: center;

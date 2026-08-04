@@ -96,6 +96,28 @@ async function refreshActivity() {
   error.textContent = result.lastError;
 }
 
+$("retry").addEventListener("click", async () => {
+  const tab = await currentTab();
+  if (!tab) return;
+
+  const button = $("retry");
+  button.disabled = true;
+  button.textContent = "Re-translating\u2026";
+
+  const result = await chrome.runtime.sendMessage({ type: "retry", tabId: tab.id });
+
+  if (result?.ok) {
+    // The page takes over from here with a progress notice and a reload prompt.
+    window.close();
+  } else {
+    button.disabled = false;
+    button.textContent = "Translate this video again";
+    const error = $("activity-error");
+    error.hidden = false;
+    error.textContent = result?.error || "Could not start a retry.";
+  }
+});
+
 refreshHealth();
 refreshActivity();
 refreshReconnect();

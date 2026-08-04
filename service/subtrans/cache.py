@@ -108,6 +108,26 @@ class TranslationCache:
             )
         return {"entries": int(count)}
 
+    async def clear(self) -> int:
+        """Forget every translation, so a bad batch can be redone from scratch.
+
+        Returns how many were dropped. A disabled or unopened cache holds nothing
+        and reports zero rather than failing.
+        """
+        if not self.enabled or self._connection is None:
+            return 0
+        async with self._lock:
+            return await asyncio.to_thread(self._delete_all)
+
+    def _delete_all(self) -> int:
+        assert self._connection is not None
+        # Count first: SQLite's unqualified DELETE takes a shortcut that leaves
+        # cursor.rowcount unreliable, so it cannot be trusted for the total.
+        count = self._connection.execute("SELECT COUNT(*) FROM translations").fetchone()[0]
+        self._connection.execute("DELETE FROM translations")
+        self._connection.commit()
+        return int(count)
+
     def _select(self, keys: list[str]) -> list[tuple[str, str]]:
         assert self._connection is not None
         found: list[tuple[str, str]] = []

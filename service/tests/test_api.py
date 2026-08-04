@@ -93,6 +93,17 @@ class TestTranslateSubtitle:
         assert body["cached_count"] == 2
         assert body["translated_count"] == 0
 
+    async def test_refresh_retranslates_instead_of_using_the_cache(
+        self, client: httpx.AsyncClient
+    ) -> None:
+        await client.post("/translate/subtitle", json={"content": VTT})
+        body = (
+            await client.post("/translate/subtitle", json={"content": VTT, "refresh": True})
+        ).json()
+
+        assert body["cached_count"] == 0
+        assert body["translated_count"] == 2
+
     async def test_unrecognised_payload_is_rejected(self, client: httpx.AsyncClient) -> None:
         response = await client.post(
             "/translate/subtitle",
@@ -133,3 +144,21 @@ class TestTranslateLines:
             json={"texts": ["Hello"], "target_lang": "de"},
         )
         assert response.json()["texts"] == ["[de] Hello"]
+
+
+class TestClearCache:
+    async def test_clear_reports_what_it_removed_and_empties_the_store(
+        self, client: httpx.AsyncClient
+    ) -> None:
+        await client.post("/translate/subtitle", json={"content": VTT})
+        assert (await client.get("/health")).json()["cache"]["entries"] == 2
+
+        body = (await client.post("/cache/clear")).json()
+
+        assert body["cleared"] == 2
+        assert body["cache"]["entries"] == 0
+        assert (await client.get("/health")).json()["cache"]["entries"] == 0
+
+    async def test_clearing_an_empty_cache_is_fine(self, client: httpx.AsyncClient) -> None:
+        body = (await client.post("/cache/clear")).json()
+        assert body["cleared"] == 0

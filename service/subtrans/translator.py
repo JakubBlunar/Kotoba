@@ -54,12 +54,19 @@ class Translator:
         texts: list[str],
         target_lang: str,
         source_lang: str | None,
+        refresh: bool = False,
     ) -> TranslationResult:
         result = TranslationResult(texts=list(texts))
         if not texts:
             return result
 
-        known = await self.cache.get_many(self.variant, source_lang, target_lang, texts)
+        # A retry asks for a fresh attempt, so the cache is skipped on the way in
+        # but still written on the way out, replacing the lines that were wrong.
+        known = (
+            {}
+            if refresh
+            else await self.cache.get_many(self.variant, source_lang, target_lang, texts)
+        )
 
         pending: dict[str, int] = {}
         for index, text in enumerate(texts):

@@ -117,6 +117,16 @@ translated, then how many lines came back, and disappears a few seconds later. I
 driven by the service worker rather than the page, so it still appears when the player
 lives in an iframe, and it can be dismissed without silencing the next file.
 
+### Translating a bad episode again
+
+Machine translation is not deterministic across models or runs, and a local model
+occasionally makes a poor job of a whole episode. Because every line is cached, a plain
+reload just returns the same poor result. The extension popup has a **Translate this
+video again** button for exactly this: it re-sends the subtitles with a refresh flag that
+skips the cache on the way in and overwrites it on the way out, then offers a reload so
+the freshly translated file is served. The desktop app can also forget everything at once
+under **Saved translations → Clear**, for a clean slate.
+
 ### When the app is closed
 
 The extension keeps working across restarts of the desktop app without needing to be
@@ -274,7 +284,7 @@ Tests:
 
 ```bash
 pip install -r service/requirements-dev.txt
-cd service && python -m pytest       # 123 tests, no API key needed
+cd service && python -m pytest       # 131 tests, no API key needed
 cd extension && node --test          # no argument: a path is loaded as a module
 ```
 

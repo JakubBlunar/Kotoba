@@ -37,10 +37,11 @@
     }
   });
 
-  // Pushes from the worker: the translator going away or coming back, and how
-  // the current subtitle file is getting on.
+  // Pushes from the worker: the translator going away or coming back, how the
+  // current subtitle file is getting on, and a request to translate afresh.
+  const PUSHES = new Set(["connection", "progress", "retry"]);
   chrome.runtime.onMessage.addListener((message) => {
-    if (message && (message.type === "connection" || message.type === "progress")) {
+    if (message && PUSHES.has(message.type)) {
       reply(0, message.payload, message.type);
     }
   });

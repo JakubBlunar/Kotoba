@@ -62,6 +62,8 @@ async function handle(message, sender) {
       return pageSettings(tabId);
     case "translate":
       return translate(message.payload, tabId);
+    case "retry":
+      return retry(tabId);
     case "health":
       return health();
     case "connection":
@@ -212,6 +214,8 @@ async function translate(payload, tabId) {
     content_type: payload.contentType || "",
   };
   if (payload.format) body.format = payload.format;
+  // A retry means the cached lines were bad, so ask the service to redo them.
+  if (payload.refresh) body.refresh = true;
 
   await setBusy(tabId, 1);
 
@@ -256,6 +260,23 @@ async function translate(payload, tabId) {
 
   setBadge(tabId, String(stats.files), result.failed_count ? "#b45309" : "#15803d");
   return { ok: true, content: result.content, stats: result };
+}
+
+/**
+ * Ask a tab to translate its subtitles again from scratch.
+ *
+ * The page hook holds the original files and knows how each reached the player,
+ * so the work happens there. The message reaches every frame, since the player
+ * may live in one, and only the frames that actually handled a subtitle act.
+ */
+async function retry(tabId) {
+  if (tabId === undefined) return { ok: false, error: "no tab" };
+  try {
+    await chrome.tabs.sendMessage(tabId, { type: "retry" });
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "the page is not ready" };
+  }
 }
 
 async function describeFailure(response) {

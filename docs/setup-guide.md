@@ -58,7 +58,15 @@ translation. Clicking it shows the Slovak lines at once.
 | Nothing is translated | Check the app is running and reads *Running*, then reload the page with <kbd>F5</kbd> |
 | App was quit by accident | Start it again; a box appears on the page with a button that reloads and translates |
 | Says Ollama is not running | Click **Start Ollama** in the app window |
+| A whole episode came out badly | Open the extension icon and press **Translate this video again**, then **Reload** when it offers to |
 | Very slow | The model uses the graphics card; closing games and other heavy programs helps |
+
+## Starting over
+
+The app remembers every line it has translated so a rewatch is instant. To throw that
+away — for a clean retranslation of everything — open the app, find **Saved
+translations**, and press **Clear**. Nothing about your videos is affected; already-seen
+subtitles are simply translated again next time.
 
 ## A note on quality
 

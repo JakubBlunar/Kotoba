@@ -80,7 +80,13 @@ s tlačidlom, ktoré stránku obnoví a titulky sa preložia.
 počítači to trvá dlhšie. Pomôže zavrieť hry a iné náročné programy.
 
 **Titulky sú preložené divne.** Strojový preklad nie je dokonalý. Práve preto zostáva
-pod prekladom aj pôvodný anglický riadok.
+pod prekladom aj pôvodný anglický riadok. Ak celá epizóda vyšla zle, klikni na ikonu
+rozšírenia vedľa adresného riadka a stlač **Translate this video again** — preklad sa
+spraví nanovo a potom sa objaví tlačidlo **Reload**. Niekedy druhý pokus dopadne lepšie.
+
+**Chcem všetko preložiť odznova.** Aplikácia si pamätá už preložené riadky, aby bolo
+opätovné pozeranie okamžité. V okne v časti **Saved translations** klikni na **Clear**;
+nič sa tým nepokazí, len sa titulky nabudúce preložia znova.
 
 ## Nová verzia
 

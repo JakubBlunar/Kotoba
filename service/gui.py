@@ -120,6 +120,7 @@ class App(ttk.Frame):
         self.saved_after: str | None = None
         self.ollama_busy = False
         self.ollama_ready = False
+        self.cache_polled = False
         self.test_sources: list[str] = []
         self.tray: Tray | None = None
         self.mentioned_tray = False
@@ -258,6 +259,22 @@ class App(ttk.Frame):
 
         self.saved_label = ttk.Label(check, text="", foreground="#2e7d32")
         self.saved_label.grid(row=3, column=0, columnspan=3, sticky="w")
+
+        memory = self._section("Saved translations", row)
+        row += 1
+
+        self.cache_label = ttk.Label(memory, text="Counting\u2026", foreground="#666")
+        self.cache_label.grid(row=0, column=0, sticky="w")
+        self.cache_clear = ttk.Button(memory, text="Clear", command=self._clear_cache)
+        self.cache_clear.grid(row=0, column=1, sticky="e")
+        ttk.Label(
+            memory,
+            text="Translations are remembered so a rewatch is instant. Clear them to "
+            "translate everything fresh next time.",
+            foreground="#888",
+            wraplength=470,
+            justify="left",
+        ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
 
         activity = self._section("Activity", row, stretch=True)
         self.rowconfigure(row, weight=1)
@@ -563,6 +580,59 @@ class App(ttk.Frame):
         if tag:
             self.results.put(("update", tag))
 
+    # ------------------------------------------------------------ saved translations
+
+    def _cache_endpoint(self, path: str) -> str:
+        return f"http://{self.config_data.host}:{self.config_data.port}{path}"
+
+    def _refresh_cache_count(self) -> None:
+        threading.Thread(target=self._cache_count_worker, daemon=True).start()
+
+    def _cache_count_worker(self) -> None:
+        try:
+            with urllib.request.urlopen(self._cache_endpoint("/health"), timeout=10) as response:
+                body = json.loads(response.read())
+            self.results.put(("cache_count", int(body.get("cache", {}).get("entries", 0))))
+        except Exception:
+            # The count is a nicety; a failure here should not shout at the user.
+            pass
+
+    def _clear_cache(self) -> None:
+        from tkinter import messagebox
+
+        if self.cache_clear.instate(["disabled"]):
+            return
+        if not messagebox.askyesno(
+            APP_NAME,
+            "Forget every saved translation?\n\n"
+            "Nothing is deleted from your videos. Subtitles you have already "
+            "watched will simply be translated again the next time.",
+        ):
+            return
+
+        self.cache_clear.configure(state="disabled")
+        self.cache_label.configure(text="Clearing\u2026", foreground="#666")
+        threading.Thread(target=self._clear_cache_worker, daemon=True).start()
+
+    def _clear_cache_worker(self) -> None:
+        request = urllib.request.Request(
+            self._cache_endpoint("/cache/clear"), data=b"", method="POST"
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                body = json.loads(response.read())
+            self.results.put(("cache_cleared", int(body.get("cleared", 0))))
+        except Exception as error:
+            self.results.put(("cache_error", str(error)))
+
+    def _render_cache_count(self, entries: int) -> None:
+        if entries:
+            plural = "line" if entries == 1 else "lines"
+            self.cache_label.configure(text=f"{entries:,} {plural} remembered", foreground="#666")
+        else:
+            self.cache_label.configure(text="Nothing saved yet", foreground="#666")
+        self.cache_clear.configure(state="normal" if entries else "disabled")
+
     def _test_label(self) -> str:
         """Name the engine and model, so a result still means something after switching."""
         engine = self.config_data.engine
@@ -645,6 +715,11 @@ class App(ttk.Frame):
 
             self._handle_result(kind, payload)
 
+        # Once the service is up, ask it how much it remembers — just the once.
+        if self.service.running and not self.cache_polled:
+            self.cache_polled = True
+            self._refresh_cache_count()
+
         self._refresh_status()
         self.after(400, self._poll)
 
@@ -664,6 +739,18 @@ class App(ttk.Frame):
         elif kind == "update":
             self.update_button.configure(text=f"Version {payload} is out — get it")
             self.update_button.grid()
+
+        elif kind == "cache_count":
+            self._render_cache_count(int(payload))  # type: ignore[arg-type]
+
+        elif kind == "cache_cleared":
+            self.cache_clear.configure(state="normal")
+            self._render_cache_count(0)
+            self._flash_saved()
+
+        elif kind == "cache_error":
+            self.cache_clear.configure(state="normal")
+            self.cache_label.configure(text=f"Could not clear: {payload}", foreground="#c62828")
 
         elif kind == "ollama_status":
             self.ollama_status.configure(text=str(payload), foreground="#666")

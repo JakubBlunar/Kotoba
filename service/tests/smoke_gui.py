@@ -8,6 +8,7 @@ are actually created and the first render runs.
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -61,6 +62,32 @@ def main() -> int:
     app.test_button.configure(state="normal")
     app._run_test()
     print(f"a typed line sends       : {app.test_sources}")
+
+    # The saved-translations count and its Clear button both go through the
+    # running service, so exercise that round trip the way the window does.
+    import urllib.request
+
+    base = f"http://{app.config_data.host}:{app.config_data.port}"
+
+    def post_json(path, payload):
+        request = urllib.request.Request(
+            f"{base}{path}",
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.loads(response.read())
+
+    def cache_entries():
+        with urllib.request.urlopen(f"{base}/health", timeout=10) as response:
+            return json.loads(response.read())["cache"]["entries"]
+
+    post_json("/translate/lines", {"texts": ["one", "two", "three"]})
+    print(f"\nremembered after translating : {cache_entries()} lines")
+
+    cleared = post_json("/cache/clear", {})["cleared"]
+    print(f"clear removed                : {cleared} lines")
+    print(f"remembered after clearing    : {cache_entries()} lines")
 
     # The tray is the only way back to a window that has been closed, so check
     # the round trip rather than just that the icon was created.

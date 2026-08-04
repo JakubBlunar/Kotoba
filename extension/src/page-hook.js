@@ -36,6 +36,7 @@
       if (data.type === "settings" && data.payload) applySettings(data.payload);
       if (data.type === "connection" && data.payload) applyConnection(data.payload);
       if (data.type === "progress" && data.payload) applyProgress(data.payload);
+      if (data.type === "retry") retryAll();
       return;
     }
 
@@ -117,8 +118,19 @@
 
   const grace = globalThis.__subtrans && globalThis.__subtrans.grace;
 
+  /**
+   * The subtitle files handled on this page, keyed by URL, kept so a retry can
+   * ask for a fresh translation without fetching them again — the URLs are
+   * often one-shot or signed and would not fetch a second time.
+   */
+  const handled = new Map();
+
+  function remember(content, url, contentType, format) {
+    if (url) handled.set(url, { content, url, contentType, format });
+  }
+
   /** @returns {Promise<{text: string|null, disconnected: boolean}>} */
-  async function translate(content, url, contentType, format) {
+  async function translate(content, url, contentType, format, options = {}) {
     await settingsReady;
     if (!settings.enabled) return NOTHING;
 
@@ -126,10 +138,17 @@
     // that are already in another language would waste the monthly quota.
     if (isWrongLanguage(url)) return NOTHING;
 
-    const key = `${format}:${url}:${content.length}`;
+    const refresh = Boolean(options.refresh);
+    // A refresh is a different request from the ordinary one, so it must not be
+    // handed the in-flight ordinary result for the same file.
+    const key = `${format}:${url}:${content.length}:${refresh ? "r" : ""}`;
     if (inFlight.has(key)) return inFlight.get(key);
 
-    const request = ask("translate", { content, url, contentType, format }, TRANSLATE_TIMEOUT_MS)
+    const request = ask(
+      "translate",
+      { content, url, contentType, format, refresh },
+      TRANSLATE_TIMEOUT_MS
+    )
       .then((result) => ({
         text: result && result.ok ? result.content : null,
         disconnected: Boolean(result && result.disconnected),
@@ -138,6 +157,43 @@
 
     inFlight.set(key, request);
     return request;
+  }
+
+  /** Set once a retry has produced a fresh translation waiting behind a reload. */
+  let retryReady = false;
+  let retrying = false;
+
+  /**
+   * Translate every subtitle on the page again, ignoring the cache.
+   *
+   * A response already handed to the player cannot be swapped after the fact,
+   * so the fresh version is put in the cache and the page offers a reload; the
+   * reload then serves the new translation instantly. This is the only way to
+   * escape a batch the model rendered badly the first time.
+   */
+  async function retryAll() {
+    if (retrying) return;
+
+    await settingsReady;
+    if (!settings.enabled) return;
+
+    const jobs = [...handled.values()];
+    if (!jobs.length) return;
+
+    retrying = true;
+    retryReady = false;
+    lateTranslation = false;
+    dismissed = false;
+    renderNotice();
+
+    await Promise.all(
+      jobs.map((job) => translate(job.content, job.url, job.contentType, job.format, { refresh: true }))
+    );
+
+    retrying = false;
+    retryReady = true;
+    dismissed = false;
+    renderNotice();
   }
 
   /**
@@ -362,8 +418,19 @@
       return;
     }
 
+    if (retryReady) {
+      showNotice("Fresh translation ready. Reload the page to see it.", {
+        label: "Reload",
+        onClick: () => location.reload(),
+      });
+      return;
+    }
+
     const message = progressMessage();
     if (message) return showNotice(message, null);
+
+    // A retry with nothing else to show still deserves a sign it is working.
+    if (retrying) return showNotice("Translating again\u2026", null);
 
     hideNotice();
   }
@@ -396,6 +463,7 @@
     const format = sniffFormat(text, url);
     if (!format) return null;
 
+    remember(text, url, contentType, format);
     const { text: translated, disconnected } = await translateSoon(text, url, contentType, format);
     if (disconnected) noteMissedInterception();
     if (!translated || translated === text) return null;
@@ -474,6 +542,7 @@
         const format = sniffFormat(text, url);
         if (format) {
           const contentType = (response.headers.get("content-type") || "").toLowerCase();
+          remember(text, url, contentType, format);
           const outcome = await translateSoon(text, url, contentType, format);
           if (outcome.disconnected) noteMissedInterception();
           if (outcome.text) text = outcome.text;
@@ -532,6 +601,7 @@
       const format = sniffFormat(text, src);
       if (!format) return;
 
+      remember(text, src, "", format);
       const outcome = await translate(text, src, "", format);
       if (outcome.disconnected) {
         // A track can be swapped at any time, so this one is worth another go

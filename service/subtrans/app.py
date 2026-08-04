@@ -32,6 +32,8 @@ class SubtitleRequest(BaseModel):
     source_lang: str | None = None
     dual: bool | None = None
     dual_order: str | None = None
+    #: A retry: translate afresh and overwrite the cached lines rather than reuse them.
+    refresh: bool = False
 
 
 class SubtitleResponse(BaseModel):
@@ -50,6 +52,7 @@ class LinesRequest(BaseModel):
     engine: str | None = None
     target_lang: str | None = None
     source_lang: str | None = None
+    refresh: bool = False
 
 
 class LinesResponse(BaseModel):
@@ -230,6 +233,7 @@ def create_app(config: Config | None = None) -> FastAPI:
             extraction.texts,
             request.target_lang or config.target_lang,
             request.source_lang if request.source_lang is not None else config.source_lang,
+            refresh=request.refresh,
         )
 
         dual = config.dual if request.dual is None else request.dual
@@ -271,6 +275,7 @@ def create_app(config: Config | None = None) -> FastAPI:
             request.texts,
             request.target_lang or config.target_lang,
             request.source_lang if request.source_lang is not None else config.source_lang,
+            refresh=request.refresh,
         )
         return LinesResponse(
             texts=result.texts,
@@ -280,5 +285,11 @@ def create_app(config: Config | None = None) -> FastAPI:
             failed_count=result.failed_count,
             errors=result.errors,
         )
+
+    @app.post("/cache/clear")
+    async def clear_cache() -> dict[str, Any]:
+        cleared = await app.state.cache.clear()
+        logger.info("translation memory cleared: %d entries removed", cleared)
+        return {"cleared": cleared, "cache": await app.state.cache.stats()}
 
     return app
