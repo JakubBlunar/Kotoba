@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kotoba",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Translates video subtitles in place, with the original line kept underneath.",
   "permissions": ["storage", "alarms"],
   "host_permissions": ["http://127.0.0.1/*", "http://localhost/*", "<all_urls>"],
