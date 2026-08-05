@@ -59,6 +59,7 @@ translation. Clicking it shows the Slovak lines at once.
 | App was quit by accident | Start it again; a box appears on the page with a button that reloads and translates |
 | Says Ollama is not running | Click **Start Ollama** in the app window |
 | A whole episode came out badly | Open the extension icon and press **Translate this video again**, then **Reload** when it offers to |
+| A button says *unknown message type*, or the popup asks to **Finish update** | You updated the app but the browser is still on the old copy. Click **Finish update**, or fully close and reopen Chrome |
 | Very slow | The model uses the graphics card; closing games and other heavy programs helps |
 
 ## Starting over

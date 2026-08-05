@@ -32,6 +32,37 @@ async function currentTab() {
   return tab;
 }
 
+/**
+ * After the app is updated its files are replaced on disk, but Chrome keeps
+ * running the service worker it already registered until the extension is
+ * reloaded. The popup, by contrast, is always read fresh, so it can notice the
+ * mismatch and offer to finish the update with a single click.
+ */
+async function checkWorkerCurrent() {
+  const mine = chrome.runtime.getManifest().version;
+  let stale = false;
+  try {
+    const pong = await chrome.runtime.sendMessage({ type: "ping" });
+    // A worker from before this check does not answer ping at all; a newer one
+    // reports its version, which must match the files the popup was loaded from.
+    stale = !pong?.ok || (pong.version && pong.version !== mine);
+  } catch {
+    stale = true;
+  }
+  if (stale) revealUpdate();
+  return !stale;
+}
+
+function revealUpdate() {
+  $("update-panel").hidden = false;
+}
+
+$("finish-update").addEventListener("click", () => {
+  // Reloads the extension, which re-registers the worker from the new files.
+  chrome.runtime.reload();
+  window.close();
+});
+
 async function refreshHealth() {
   const status = $("status");
 
@@ -109,15 +140,24 @@ $("retry").addEventListener("click", async () => {
   if (result?.ok) {
     // The page takes over from here with a progress notice and a reload prompt.
     window.close();
-  } else {
-    button.disabled = false;
-    button.textContent = "Translate this video again";
-    const error = $("activity-error");
-    error.hidden = false;
-    error.textContent = result?.error || "Could not start a retry.";
+    return;
   }
+
+  button.disabled = false;
+  button.textContent = "Translate this video again";
+
+  // The worker not knowing this message means Chrome is still on the old copy.
+  if (/unknown message type/.test(result?.error || "")) {
+    revealUpdate();
+    return;
+  }
+
+  const error = $("activity-error");
+  error.hidden = false;
+  error.textContent = result?.error || "Could not start a retry.";
 });
 
+checkWorkerCurrent();
 refreshHealth();
 refreshActivity();
 refreshReconnect();

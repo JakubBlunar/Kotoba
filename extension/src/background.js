@@ -58,6 +58,10 @@ async function handle(message, sender) {
   const tabId = message?.tabId ?? sender?.tab?.id;
 
   switch (message?.type) {
+    case "ping":
+      // Lets a freshly loaded popup tell whether Chrome is still running an
+      // older service worker after an update; see the popup's staleness check.
+      return { ok: true, version: chrome.runtime.getManifest().version };
     case "settings":
       return pageSettings(tabId);
     case "translate":

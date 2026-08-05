@@ -88,6 +88,10 @@ spraví nanovo a potom sa objaví tlačidlo **Reload**. Niekedy druhý pokus dop
 opätovné pozeranie okamžité. V okne v časti **Saved translations** klikni na **Clear**;
 nič sa tým nepokazí, len sa titulky nabudúce preložia znova.
 
+**Po aktualizácii sa objaví chyba alebo výzva „Finish update“.** Stiahol si novú verziu,
+ale prehliadač beží ešte na starej kópii rozšírenia. Klikni v okienku rozšírenia na
+**Finish update**, prípadne úplne zavri a znova otvor Chrome. Stačí to raz.
+
 ## Nová verzia
 
 Keď vyjde novšia verzia, aplikácia to sama napíše dole v okne. Stiahni nový
