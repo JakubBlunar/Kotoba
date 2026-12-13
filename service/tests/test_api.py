@@ -146,6 +146,29 @@ class TestTranslateLines:
         assert response.json()["texts"] == ["[de] Hello"]
 
 
+class TestLocalFile:
+    async def test_a_track_inside_the_file_is_translated_for_vlc(
+        self, client: httpx.AsyncClient, tmp_path: Path
+    ) -> None:
+        from tests.test_media import _block, _mkv, _track
+
+        video = tmp_path / "episode.mkv"
+        video.write_bytes(
+            _mkv(_track(1, 0x11, "S_TEXT/UTF8", "eng"), [_block(1, 1000, b"Where are you going?")])
+        )
+
+        response = await client.get("/translate/local", params={"path": str(video)})
+        body = response.text
+
+        assert response.status_code == 200
+        assert "ok: yes" in body
+        subtitle = next(
+            line.split(": ", 1)[1] for line in body.splitlines() if line.startswith("subtitle:")
+        )
+        translated = Path(subtitle).read_text(encoding="utf-8")
+        assert "[cs] Where are you going?" in translated
+
+
 class TestClearCache:
     async def test_clear_reports_what_it_removed_and_empties_the_store(
         self, client: httpx.AsyncClient

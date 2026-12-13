@@ -51,6 +51,18 @@ On a brand new episode the English subtitles may appear first, with a **Reload**
 button in the corner. That is deliberate: the video is never left waiting for the
 translation. Clicking it shows the Slovak lines at once.
 
+## VLC
+
+For a video file whose subtitles are a track inside the file rather than a separate download:
+
+1. In Kotoba, press **Install VLC extension**, then restart VLC.
+2. Play the video.
+3. Open **View → Kotoba** and press **Translate subtitles**.
+
+Kotoba reads the SRT or ASS track, translates it, and VLC switches to the new subtitles.
+The app has to be running. A picture track (PGS) is not text, so it cannot be translated
+this way.
+
 ## If something goes wrong
 
 | Symptom | What to do |

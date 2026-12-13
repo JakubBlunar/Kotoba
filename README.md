@@ -146,6 +146,17 @@ In the second case a small notice appears in the corner of the page offering to 
 and the toolbar icon shows the same prompt. Tabs that were not watching anything stay
 quiet — a stopped app does not nag every open tab.
 
+### VLC
+
+The same app translates a subtitle **track stored inside a local video**, which is the usual
+way an MKV carries its SRT or ASS. VLC extensions cannot read that track, so Kotoba reads
+the file, writes a translated subtitle, and VLC loads it.
+
+In the Kotoba window, press **Install VLC extension**, restart VLC, play the video, and
+open **View → Kotoba → Translate subtitles**. The first pass takes about as long as an
+episode in the browser; after that the lines are cached. Picture tracks such as PGS are
+not text, so those files need an SRT or ASS track.
+
 ### What it cannot do
 
 Subtitles **burned into the video image** are invisible to this approach, and a browser

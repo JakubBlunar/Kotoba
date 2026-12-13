@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from . import __version__
@@ -14,6 +16,7 @@ from .cache import TranslationCache
 from .config import Config, load_config
 from .engines import TranslationError, available_engines, build_engine
 from .formats import UnknownFormatError, detect, get_format
+from .media import SubtitleLoadError, load_subtitles, output_path
 from .translator import Translator
 
 logger = logging.getLogger("subtrans")
@@ -291,5 +294,92 @@ def create_app(config: Config | None = None) -> FastAPI:
         cleared = await app.state.cache.clear()
         logger.info("translation memory cleared: %d entries removed", cleared)
         return {"cleared": cleared, "cache": await app.state.cache.stats()}
+
+    async def translate_local_file(file_path: str, track: int | None, refresh: bool) -> dict[str, Any]:
+        """Translate the subtitle track stored inside a local video.
+
+        VLC cannot hand that text to an extension, so the file is read here and a
+        translated subtitle is written for VLC to load. The answer is always a
+        normal payload, including failures, because the extension reads the body
+        and a non-200 response would come back as a closed connection.
+        """
+        path = Path(file_path)
+        try:
+            loaded = load_subtitles(path, config.source_lang, track)
+            fmt = detect(loaded.content, url=loaded.label)
+            extraction = fmt.extract(loaded.content)
+        except SubtitleLoadError as exc:
+            return {"ok": False, "error": str(exc)}
+        except UnknownFormatError:
+            return {"ok": False, "error": "The subtitle track is in a format Kotoba cannot read."}
+        except OSError as exc:
+            return {"ok": False, "error": f"Could not read that file: {exc}"}
+
+        if not extraction.texts:
+            return {"ok": False, "error": "The subtitle track had no lines."}
+
+        result = await make_translator(config.engine).translate(
+            extraction.texts,
+            config.target_lang,
+            config.source_lang,
+            refresh=refresh,
+        )
+        rebuilt = fmt.rebuild(extraction, result.texts, config.dual, config.dual_order)
+        destination = output_path(path, config.target_lang, rebuilt)
+        try:
+            destination.write_text(rebuilt, encoding="utf-8")
+        except OSError as exc:
+            return {"ok": False, "error": f"Could not write the translated subtitles: {exc}"}
+
+        done = result.translated_count + result.cached_count
+        logger.info(
+            "local %s: %d lines (%d cached, %d translated, %d failed) from %s",
+            destination.name,
+            len(extraction.texts),
+            result.cached_count,
+            result.translated_count,
+            result.failed_count,
+            loaded.label,
+        )
+        return {
+            "ok": result.failed_count < len(extraction.texts),
+            "subtitle": str(destination),
+            "origin": loaded.origin,
+            "message": f"Translated {done} lines from the track inside the file ({loaded.label}).",
+            "error": result.errors[0] if result.failed_count and result.errors else "",
+            "line_count": len(extraction.texts),
+            "translated_count": result.translated_count,
+            "cached_count": result.cached_count,
+            "failed_count": result.failed_count,
+        }
+
+    def as_text(result: dict[str, Any]) -> str:
+        lines = ["ok: yes" if result.get("ok") else "ok: no"]
+        for key in ("subtitle", "message", "error", "origin"):
+            value = str(result.get(key) or "").replace("\n", " ").replace("\r", " ").strip()
+            if value:
+                lines.append(f"{key}: {value}")
+        return "\n".join(lines) + "\n"
+
+    @app.get("/translate/local")
+    async def translate_local_get(
+        path: str,
+        track: int | None = None,
+        refresh: bool = False,
+    ) -> PlainTextResponse:
+        # A line-oriented body, because VLC's Lua HTTP client reads line by line
+        # and has no JSON parser.
+        result = await translate_local_file(path, track, refresh)
+        return PlainTextResponse(as_text(result))
+
+    @app.post("/translate/local")
+    async def translate_local_post(payload: dict[str, Any]) -> dict[str, Any]:
+        file_path = str(payload.get("path") or "")
+        track = payload.get("track")
+        return await translate_local_file(
+            file_path,
+            int(track) if isinstance(track, int) else None,
+            bool(payload.get("refresh")),
+        )
 
     return app

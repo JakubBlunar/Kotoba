@@ -102,5 +102,35 @@ def _asset(name: str) -> Path:
     return bundle_dir().parent / "assets" / name
 
 
+def vlc_extension_source() -> Path:
+    """The Lua file VLC loads from its extensions folder."""
+    if is_frozen():
+        return bundle_dir() / "vlc" / "kotoba.lua"
+    return bundle_dir().parent / "vlc" / "kotoba.lua"
+
+
+def vlc_extensions_dir() -> Path:
+    """Where VLC looks for per-user Lua extensions on this operating system."""
+    if sys.platform == "win32":
+        root = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
+        return root / "vlc" / "lua" / "extensions"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "org.videolan.vlc" / "lua" / "extensions"
+    root = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return root / "vlc" / "lua" / "extensions"
+
+
+def install_vlc_extension() -> Path:
+    """Copy the bundled extension to the folder VLC reads on startup."""
+    source = vlc_extension_source()
+    if not source.is_file():
+        raise FileNotFoundError(f"VLC extension is missing from the app: {source}")
+    destination_dir = vlc_extensions_dir()
+    destination_dir.mkdir(parents=True, exist_ok=True)
+    destination = destination_dir / "kotoba.lua"
+    shutil.copyfile(source, destination)
+    return destination
+
+
 def log_path() -> Path:
     return data_dir() / "kotoba.log"

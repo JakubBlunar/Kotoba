@@ -18,6 +18,16 @@ class TestRunningFromSource:
     def test_extension_folder_is_the_repository_one(self) -> None:
         assert paths.extension_dir().name == "extension"
 
+    def test_the_vlc_extension_is_copied_where_vlc_looks(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(paths, "vlc_extensions_dir", lambda: tmp_path / "extensions")
+
+        destination = paths.install_vlc_extension()
+
+        assert destination == tmp_path / "extensions" / "kotoba.lua"
+        assert "Translate subtitles" in destination.read_text(encoding="utf-8")
+
 
 class TestFrozen:
     """A one-file build unpacks to a temporary folder that is deleted on exit, so

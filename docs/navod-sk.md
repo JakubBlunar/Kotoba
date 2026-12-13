@@ -65,6 +65,17 @@ kvôli tomu nezasekne. Keď na tlačidlo klikneš, titulky sa hneď zobrazia po 
 Aplikácia musí byť počas pozerania spustená, aspoň dole pri hodinách. Keď ju vypneš,
 titulky ostanú v angličtine.
 
+## VLC
+
+Ak má video titulky uložené **priamo v súbore** (stopa v MKV, nie samostatný súbor):
+
+1. V okne Kotoby klikni na **Install VLC extension** a reštartuj VLC.
+2. Spusti video.
+3. V menu **View** otvor **Kotoba** a klikni na **Translate subtitles**.
+
+Kotoba prečíta textovú stopu (SRT alebo ASS), preloží ju a VLC ju zapne. Aplikácia musí
+bežať. Obrazové titulky (PGS) text nie sú, tie takto preložiť nejde.
+
 ## Keď niečo nefunguje
 
 **Titulky sa neprekladajú.** Skontroluj, či aplikácia beží a či hore v okne svieti

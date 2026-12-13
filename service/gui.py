@@ -26,7 +26,15 @@ from subtrans import __version__, ollama, updates
 from subtrans.app import create_app
 from subtrans.config import Config, load_config, seed_config
 from subtrans.engines import available_engines
-from subtrans.paths import extension_dir, icon_path, is_frozen, log_path, logo_path
+from subtrans.paths import (
+    extension_dir,
+    icon_path,
+    install_vlc_extension,
+    is_frozen,
+    log_path,
+    logo_path,
+)
+from subtrans.theme import BAD, FIELD, GOOD, MUTED, TEXT, WARN, apply_theme
 from tray import Tray
 
 GOOGLE_CONSOLE = "https://console.cloud.google.com/apis/credentials"
@@ -124,6 +132,7 @@ class App(ttk.Frame):
         self.test_sources: list[str] = []
         self.tray: Tray | None = None
         self.mentioned_tray = False
+        apply_theme(root)
         threading.Thread(target=self._update_worker, daemon=True).start()
 
         self.grid(sticky="nsew")
@@ -146,11 +155,26 @@ class App(ttk.Frame):
     def _build(self) -> None:
         row = 0
 
-        self.status = ttk.Label(self, text="Starting…", font=("Segoe UI", 11, "bold"))
+        header = ttk.Frame(self)
+        header.grid(row=row, column=0, sticky="ew")
+        header.columnconfigure(0, weight=1)
+        row += 1
+
+        ttk.Label(header, text="Kotoba", style="Title.TLabel").grid(row=0, column=0, sticky="w")
+        ttk.Label(header, text=f"version {__version__}", style="Muted.TLabel").grid(
+            row=0, column=1, sticky="e"
+        )
+
+        accent = tk.Frame(self, bg="#5b8cff", height=3, bd=0, highlightthickness=0)
+        accent.grid(row=row, column=0, sticky="ew", pady=(8, 12))
+        accent.grid_propagate(False)
+        row += 1
+
+        self.status = ttk.Label(self, text="Starting…", font=("Segoe UI", 12, "bold"))
         self.status.grid(row=row, column=0, sticky="w")
         row += 1
 
-        self.detail = ttk.Label(self, text="", foreground="#666")
+        self.detail = ttk.Label(self, text="", style="Muted.TLabel")
         self.detail.grid(row=row, column=0, sticky="w", pady=(2, 14))
         row += 1
 
@@ -172,6 +196,7 @@ class App(ttk.Frame):
         ttk.Checkbutton(
             languages,
             text="Show the original line underneath the translation",
+            style="Card.TCheckbutton",
             variable=self.dual_var,
             command=lambda: self._save(dual=self.dual_var.get()),
         ).grid(row=2, column=0, columnspan=2, sticky="w", pady=(8, 0))
@@ -194,7 +219,7 @@ class App(ttk.Frame):
         self.key_label, self.key_entry = self._entry(
             translator, 1, "API key", self.key_var, self._on_key_change, secret=True
         )
-        self.key_hint = ttk.Label(translator, text="", foreground="#666")
+        self.key_hint = ttk.Label(translator, text="", style="CardMuted.TLabel")
         self.key_hint.grid(row=2, column=1, sticky="w", pady=(0, 4))
 
         self.model_label, self.model_entry = self._entry(
@@ -213,8 +238,9 @@ class App(ttk.Frame):
         self.ollama_frame = self._section("Local model", row)
         row += 1
 
-        self.ollama_status = ttk.Label(self.ollama_frame, text="Checking…", wraplength=470,
-                                       justify="left")
+        self.ollama_status = ttk.Label(
+            self.ollama_frame, text="Checking…", style="Card.TLabel", wraplength=470, justify="left"
+        )
         self.ollama_status.grid(row=0, column=0, columnspan=3, sticky="w")
 
         self.ollama_start = ttk.Button(
@@ -223,7 +249,8 @@ class App(ttk.Frame):
         self.ollama_start.grid(row=1, column=0, sticky="w", pady=(10, 0))
 
         self.ollama_download = ttk.Button(
-            self.ollama_frame, text="Download model", command=self._download_model
+            self.ollama_frame, text="Download model", style="Accent.TButton",
+            command=self._download_model,
         )
         self.ollama_download.grid(row=1, column=1, sticky="w", padx=8, pady=(10, 0))
 
@@ -241,29 +268,33 @@ class App(ttk.Frame):
         check = self._section("Check it works", row)
         row += 1
 
-        ttk.Label(check, text="Test line").grid(row=0, column=0, sticky="w", padx=(0, 12))
+        ttk.Label(check, text="Test line", style="Card.TLabel").grid(
+            row=0, column=0, sticky="w", padx=(0, 12)
+        )
 
         self.test_var = tk.StringVar(value=SAMPLE_LINES[0])
         test_entry = ttk.Entry(check, textvariable=self.test_var)
         test_entry.grid(row=0, column=1, sticky="ew")
         test_entry.bind("<Return>", lambda _event: self._run_test())
 
-        self.test_button = ttk.Button(check, text="Translate", command=self._run_test)
+        self.test_button = ttk.Button(
+            check, text="Translate", style="Accent.TButton", command=self._run_test
+        )
         self.test_button.grid(row=0, column=2, sticky="w", padx=(10, 0))
 
         ttk.Label(check, text="Edit the line to compare how different models handle it.",
-                  foreground="#888").grid(row=1, column=1, sticky="w", pady=(3, 0))
+                  style="CardMuted.TLabel").grid(row=1, column=1, sticky="w", pady=(3, 0))
 
-        self.sample = ttk.Label(check, text="", justify="left", wraplength=520)
+        self.sample = ttk.Label(check, text="", style="Card.TLabel", justify="left", wraplength=520)
         self.sample.grid(row=2, column=0, columnspan=3, sticky="w", pady=(10, 0))
 
-        self.saved_label = ttk.Label(check, text="", foreground="#2e7d32")
+        self.saved_label = ttk.Label(check, text="", style="Card.TLabel", foreground=GOOD)
         self.saved_label.grid(row=3, column=0, columnspan=3, sticky="w")
 
         memory = self._section("Saved translations", row)
         row += 1
 
-        self.cache_label = ttk.Label(memory, text="Counting\u2026", foreground="#666")
+        self.cache_label = ttk.Label(memory, text="Counting\u2026", style="CardMuted.TLabel")
         self.cache_label.grid(row=0, column=0, sticky="w")
         self.cache_clear = ttk.Button(memory, text="Clear", command=self._clear_cache)
         self.cache_clear.grid(row=0, column=1, sticky="e")
@@ -271,7 +302,7 @@ class App(ttk.Frame):
             memory,
             text="Translations are remembered so a rewatch is instant. Clear them to "
             "translate everything fresh next time.",
-            foreground="#888",
+            style="CardMuted.TLabel",
             wraplength=470,
             justify="left",
         ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
@@ -283,37 +314,53 @@ class App(ttk.Frame):
         activity.columnconfigure(0, weight=1)
         activity.rowconfigure(0, weight=1)
 
-        self.log = tk.Text(activity, height=8, wrap="word", state="disabled",
-                           font=("Consolas", 9), relief="flat", background="#f4f5f7")
+        self.log = tk.Text(
+            activity, height=8, wrap="word", state="disabled",
+            font=("Consolas", 9), relief="flat", borderwidth=0, highlightthickness=0,
+            background=FIELD, foreground=TEXT, insertbackground=TEXT,
+            selectbackground="#5b8cff", selectforeground="#ffffff", padx=8, pady=6,
+        )
         self.log.grid(row=0, column=0, sticky="nsew")
         scrollbar = ttk.Scrollbar(activity, orient="vertical", command=self.log.yview)
         scrollbar.grid(row=0, column=1, sticky="ns")
         self.log.configure(yscrollcommand=scrollbar.set)
 
         footer = ttk.Frame(self)
-        footer.grid(row=row, column=0, sticky="ew", pady=(14, 0))
-        ttk.Button(footer, text="Open extension folder",
-                   command=self._open_extension_folder).grid(row=0, column=0)
+        footer.grid(row=row, column=0, sticky="ew", pady=(4, 0))
+        ttk.Button(footer, text="Browser extension",
+                   command=self._open_extension_folder).grid(row=0, column=0, padx=(0, 8))
+        ttk.Button(footer, text="Install VLC extension",
+                   command=self._install_vlc).grid(row=0, column=1, padx=(0, 8))
         ttk.Label(footer, text=f"Settings: {self.config_data.path}",
-                  foreground="#888").grid(row=0, column=1, sticky="w", padx=12)
+                  style="Muted.TLabel").grid(row=1, column=0, columnspan=2, sticky="w", pady=(8, 0))
 
         self.update_button = ttk.Button(
             footer,
             text="",
             command=lambda: webbrowser.open(updates.RELEASES_PAGE),
         )
-        self.update_button.grid(row=0, column=2, sticky="e")
+        self.update_button.grid(row=0, column=3, sticky="e")
         self.update_button.grid_remove()
-        footer.columnconfigure(1, weight=1)
+        footer.columnconfigure(2, weight=1)
 
     def _section(self, title: str, row: int, stretch: bool = False) -> ttk.Frame:
-        frame = ttk.LabelFrame(self, text=title, padding=12)
-        frame.grid(row=row, column=0, sticky="nsew" if stretch else "ew", pady=(0, 12))
-        frame.columnconfigure(1, weight=1)
-        return frame
+        outer = ttk.Frame(self, style="Card.TFrame", padding=(14, 12))
+        outer.grid(row=row, column=0, sticky="nsew" if stretch else "ew", pady=(0, 10))
+        outer.columnconfigure(0, weight=1)
+        if stretch:
+            outer.rowconfigure(1, weight=1)
+        ttk.Label(outer, text=title.upper(), style="CardTitle.TLabel").grid(
+            row=0, column=0, sticky="w", pady=(0, 8)
+        )
+        body = ttk.Frame(outer, style="Card.TFrame")
+        body.grid(row=1, column=0, sticky="nsew")
+        body.columnconfigure(1, weight=1)
+        return body
 
     def _combo(self, parent, row, label, variable, values, on_change) -> ttk.Combobox:
-        ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", padx=(0, 12), pady=3)
+        ttk.Label(parent, text=label, style="Card.TLabel").grid(
+            row=row, column=0, sticky="w", padx=(0, 12), pady=3
+        )
         combo = ttk.Combobox(parent, textvariable=variable, values=list(values),
                              state="readonly", width=28)
         combo.grid(row=row, column=1, sticky="ew", pady=3)
@@ -321,7 +368,7 @@ class App(ttk.Frame):
         return combo
 
     def _entry(self, parent, row, label, variable, on_change, secret=False, suggestions=False):
-        text = ttk.Label(parent, text=label)
+        text = ttk.Label(parent, text=label, style="Card.TLabel")
         text.grid(row=row, column=0, sticky="w", padx=(0, 12), pady=3)
 
         # A Combobox is an Entry that also offers a list, so a typed name still works.
@@ -411,7 +458,7 @@ class App(ttk.Frame):
         if self.engine_var.get() != "ollama" or self.ollama_busy:
             return
         self.ollama_busy = True
-        self.ollama_status.configure(text="Checking Ollama…", foreground="#666")
+        self.ollama_status.configure(text="Checking Ollama…", foreground=MUTED)
         threading.Thread(target=self._ollama_worker, args=(autostart,), daemon=True).start()
 
     def _ollama_worker(self, autostart: bool) -> None:
@@ -435,7 +482,7 @@ class App(ttk.Frame):
         if self.ollama_busy:
             return
         self.ollama_busy = True
-        self.ollama_status.configure(text="Starting Ollama…", foreground="#666")
+        self.ollama_status.configure(text="Starting Ollama…", foreground=MUTED)
         threading.Thread(target=self._start_worker, daemon=True).start()
 
     def _start_worker(self) -> None:
@@ -474,7 +521,7 @@ class App(ttk.Frame):
         self.ollama_ready = state.ready
         self.ollama_progress.grid_remove()
 
-        colour = "#2e7d32" if state.ready else "#ef6c00" if state.installed else "#c62828"
+        colour = GOOD if state.ready else WARN if state.installed else BAD
         self.ollama_status.configure(text=state.detail, foreground=colour)
         self.model_entry.configure(values=state.models)
 
@@ -511,7 +558,7 @@ class App(ttk.Frame):
         try:
             cfg.save()
         except OSError as error:
-            self.detail.configure(text=f"Could not save settings: {error}", foreground="#c62828")
+            self.detail.configure(text=f"Could not save settings: {error}", foreground=BAD)
             return
 
         self._render_engine_fields()
@@ -528,37 +575,37 @@ class App(ttk.Frame):
         cfg = self.config_data
 
         if self.service.finished and not self.service.running:
-            self.status.configure(text="Stopped", foreground="#c62828")
+            self.status.configure(text="Stopped", foreground=BAD)
             self.detail.configure(
                 text=f"Could not listen on port {cfg.port}. Another copy may already be running.",
-                foreground="#c62828",
+                foreground=BAD,
             )
             return
 
         if not self.service.running:
-            self.status.configure(text="Starting…", foreground="#666")
+            self.status.configure(text="Starting…", foreground=MUTED)
             return
 
         if not cfg.is_ready():
-            self.status.configure(text="Almost ready", foreground="#ef6c00")
+            self.status.configure(text="Almost ready", foreground=WARN)
             self.detail.configure(
                 text=f"Add an API key for {cfg.engine} and subtitles will start translating.",
-                foreground="#ef6c00",
+                foreground=WARN,
             )
             return
 
         # Ollama needs no key, so configuration alone does not prove it can translate.
         if cfg.engine == "ollama" and not self.ollama_ready:
-            self.status.configure(text="Almost ready", foreground="#ef6c00")
-            self.detail.configure(text=self.ollama_status.cget("text"), foreground="#ef6c00")
+            self.status.configure(text="Almost ready", foreground=WARN)
+            self.detail.configure(text=self.ollama_status.cget("text"), foreground=WARN)
             return
 
         source = name_for(cfg.source_lang) if cfg.source_lang else "any language"
         self.status.configure(text=f"Running — {source} to {name_for(cfg.target_lang)}",
-                              foreground="#2e7d32")
+                              foreground=GOOD)
         self.detail.configure(
             text=f"Using {cfg.engine}. Closing this window keeps it running in the tray.",
-            foreground="#666",
+            foreground=MUTED,
         )
 
     # ------------------------------------------------------------------ actions
@@ -572,7 +619,7 @@ class App(ttk.Frame):
         self.test_sources = [typed] if typed else list(SAMPLE_LINES)
 
         self.test_button.configure(state="disabled", text="Translating…")
-        self.sample.configure(text="", foreground="#000")
+        self.sample.configure(text="", foreground=TEXT)
         threading.Thread(target=self._test_worker, args=(self.test_sources,), daemon=True).start()
 
     def _update_worker(self) -> None:
@@ -611,7 +658,7 @@ class App(ttk.Frame):
             return
 
         self.cache_clear.configure(state="disabled")
-        self.cache_label.configure(text="Clearing\u2026", foreground="#666")
+        self.cache_label.configure(text="Clearing\u2026", foreground=MUTED)
         threading.Thread(target=self._clear_cache_worker, daemon=True).start()
 
     def _clear_cache_worker(self) -> None:
@@ -628,9 +675,9 @@ class App(ttk.Frame):
     def _render_cache_count(self, entries: int) -> None:
         if entries:
             plural = "line" if entries == 1 else "lines"
-            self.cache_label.configure(text=f"{entries:,} {plural} remembered", foreground="#666")
+            self.cache_label.configure(text=f"{entries:,} {plural} remembered", foreground=MUTED)
         else:
-            self.cache_label.configure(text="Nothing saved yet", foreground="#666")
+            self.cache_label.configure(text="Nothing saved yet", foreground=MUTED)
         self.cache_clear.configure(state="normal" if entries else "disabled")
 
     def _test_label(self) -> str:
@@ -686,6 +733,22 @@ class App(ttk.Frame):
             row=1, column=0, sticky="e", pady=(14, 0)
         )
 
+    def _install_vlc(self) -> None:
+        from tkinter import messagebox
+
+        try:
+            destination = install_vlc_extension()
+        except OSError as error:
+            messagebox.showerror(APP_NAME, f"Could not install the VLC extension.\n\n{error}")
+            return
+        messagebox.showinfo(
+            APP_NAME,
+            "VLC will see Kotoba after you restart it.\n\n"
+            "Play a video that has a subtitle track inside the file, then open "
+            "View → Kotoba and press Translate subtitles.\n\n"
+            f"Installed to:\n{destination}",
+        )
+
     def _open_extension_folder(self) -> None:
         path = str(extension_dir())
         try:
@@ -696,7 +759,7 @@ class App(ttk.Frame):
             else:
                 subprocess.Popen(["xdg-open", path])
         except OSError as error:
-            self.detail.configure(text=f"Could not open {path}: {error}", foreground="#c62828")
+            self.detail.configure(text=f"Could not open {path}: {error}", foreground=BAD)
 
     # ------------------------------------------------------------------ polling
 
@@ -730,11 +793,11 @@ class App(ttk.Frame):
                 f"{source}\n    \u2192  {translated}"
                 for source, translated in zip(self.test_sources, payload)  # type: ignore[arg-type]
             )
-            self.sample.configure(text=f"{self._test_label()}\n{body}", foreground="#000")
+            self.sample.configure(text=f"{self._test_label()}\n{body}", foreground=TEXT)
 
         elif kind == "error":
             self.test_button.configure(state="normal", text="Translate")
-            self.sample.configure(text=str(payload), foreground="#c62828")
+            self.sample.configure(text=str(payload), foreground=BAD)
 
         elif kind == "update":
             self.update_button.configure(text=f"Version {payload} is out — get it")
@@ -750,10 +813,10 @@ class App(ttk.Frame):
 
         elif kind == "cache_error":
             self.cache_clear.configure(state="normal")
-            self.cache_label.configure(text=f"Could not clear: {payload}", foreground="#c62828")
+            self.cache_label.configure(text=f"Could not clear: {payload}", foreground=BAD)
 
         elif kind == "ollama_status":
-            self.ollama_status.configure(text=str(payload), foreground="#666")
+            self.ollama_status.configure(text=str(payload), foreground=MUTED)
 
         elif kind == "ollama_progress":
             stage, percent, completed, total = payload  # type: ignore[misc]
@@ -762,13 +825,13 @@ class App(ttk.Frame):
                 text=f"{stage} — {_size(completed)} of {_size(total)} ({percent:.0f}%)"
                 if total
                 else str(stage),
-                foreground="#666",
+                foreground=MUTED,
             )
 
         elif kind == "ollama_error":
             self.ollama_busy = False
             self.ollama_progress.grid_remove()
-            self.ollama_status.configure(text=str(payload), foreground="#c62828")
+            self.ollama_status.configure(text=str(payload), foreground=BAD)
 
         elif kind == "ollama_state":
             self._render_ollama_state(payload)  # type: ignore[arg-type]
@@ -933,17 +996,12 @@ def main() -> None:
 
         root = tk.Tk()
         root.title(APP_NAME)
-        root.minsize(560, 720)
+        root.minsize(620, 760)
 
         try:
             root.iconbitmap(default=str(icon_path()))
         except tk.TclError:
             # Only the picture on the title bar; not worth failing to start over.
-            pass
-
-        try:
-            ttk.Style().theme_use("vista" if sys.platform == "win32" else "clam")
-        except tk.TclError:
             pass
 
         app = App(root, config)

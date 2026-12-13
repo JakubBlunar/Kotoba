@@ -235,19 +235,18 @@ input[type="text"]::placeholder {
 .retry {
   width: 100%;
   margin-top: 10px;
-  padding: 7px 10px;
-  background: #0e1117;
-  color: var(--text);
-  border: 1px solid var(--border);
+  padding: 8px 10px;
+  background: var(--accent);
+  color: #fff;
+  border: 0;
   border-radius: 6px;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.15s ease;
 }
 
 .retry:hover:not(:disabled) {
-  border-color: var(--accent);
+  filter: brightness(1.08);
 }
 
 .retry:disabled {

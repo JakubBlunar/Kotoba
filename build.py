@@ -88,6 +88,7 @@ def run_pyinstaller(icon: Path | None, extension: Path) -> None:
         # icon compiled into the .exe only covers Explorer and the taskbar.
         "--add-data", f"{ASSETS / 'icon.png'}{os.pathsep}.",
         "--add-data", f"{ASSETS / 'icon.ico'}{os.pathsep}.",
+        "--add-data", f"{ROOT / 'vlc'}{os.pathsep}vlc",
         # uvicorn resolves its loop and protocol implementations by name at runtime,
         # so static analysis alone does not find them.
         "--collect-submodules", "uvicorn",
